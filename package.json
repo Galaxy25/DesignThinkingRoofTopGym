@@ -1,0 +1,19 @@
+{
+  "name": "cal-poly-rooftop-gym-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Full 3D architectural walkthrough of the proposed Cal Poly Recreation Center rooftop outdoor gym with Before/After toggle and optional Google Photorealistic 3D Tiles integration.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.172.0",
+    "3d-tiles-renderer": "^0.4.8"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

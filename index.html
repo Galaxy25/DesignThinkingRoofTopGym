@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Cal Poly Rec Center · Rooftop Outdoor Gym 3D Walkthrough</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23154734'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23F3BC74' stroke-width='4'/%3E%3Cpath d='M22 36h20M26 28v16M38 28v16' stroke='%23F3BC74' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body class="mode-first">
+    <div id="viewport-wrap">
+      <canvas id="scene-canvas" aria-label="3D Walkthrough Viewport"></canvas>
+      <div id="crosshair" aria-hidden="true"></div>
+    </div>
+
+    <div id="hud">
+      <!-- Top Bar -->
+      <header class="hud-top">
+        <!-- Top-Left: Brand Badge + Camera Modes + Viewpoints -->
+        <div class="hud-cluster hud-top-left">
+          <div class="brand-badge glass">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <div class="brand-copy">
+              <div class="brand-title">Cal Poly Rec Center · ~6,600 sq ft</div>
+              <div class="brand-sub">Proposed Rooftop Outdoor Gym · Building 43</div>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="segmented glass" role="group" aria-label="Camera Mode">
+              <button type="button" class="seg-btn active" data-mode="first" title="Walk the rooftop in first person (1)">
+                First Person
+              </button>
+              <button type="button" class="seg-btn" data-mode="orbit" title="Free 3D orbit inspection (2)">
+                Free 3D Orbit
+              </button>
+              <button type="button" class="seg-btn" data-mode="overview" title="Elevated aerial view (3)">
+                Overview
+              </button>
+            </div>
+          </div>
+
+          <div class="control-row viewpoints-row" role="group" aria-label="Quick Viewpoints">
+            <button type="button" class="pill-btn active" data-viewpoint="entry">Entry</button>
+            <button type="button" class="pill-btn" data-viewpoint="rig">Strength</button>
+            <button type="button" class="pill-btn" data-viewpoint="sled">Sled Track</button>
+            <button type="button" class="pill-btn" data-viewpoint="poolside">Poolside</button>
+          </div>
+        </div>
+
+        <!-- Top-Right: Before/After + Time of Day + Google 3D Map Drawer Button -->
+        <div class="hud-cluster hud-top-right">
+          <div class="control-row right-align">
+            <!-- Before / After Toggle -->
+            <div class="segmented glass before-after" role="group" aria-label="Before and After Comparison">
+              <button type="button" class="seg-btn active" data-proposal="proposed" title="View proposed rooftop outdoor gym (B)">
+                Proposed Gym
+              </button>
+              <button type="button" class="seg-btn" data-proposal="bare" title="View existing bare concrete roof (B)">
+                Existing Bare Roof
+              </button>
+            </div>
+
+            <!-- Subtle Optional Map Settings Trigger (tucked secondary icon) -->
+            <button
+              type="button"
+              id="tiles-drawer-toggle"
+              class="map-trigger-icon glass"
+              aria-expanded="false"
+              aria-controls="tiles-drawer"
+              aria-label="Optional Google 3D Map Settings"
+              title="Optional: Google 3D Tiles settings (M)"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+              <span class="status-dot idle" id="tiles-btn-dot" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="control-row right-align">
+            <!-- Time of Day Selector -->
+            <div class="segmented glass time-selector" role="group" aria-label="Time of Day">
+              <button type="button" class="seg-btn" data-time="morning">Morning</button>
+              <button type="button" class="seg-btn active" data-time="midday">Midday</button>
+              <button type="button" class="seg-btn" data-time="golden">Golden Hour</button>
+              <button type="button" class="seg-btn" data-time="dusk">Twilight</button>
+            </div>
+          </div>
+
+          <!-- Collapsible Optional Google Photorealistic 3D Tiles Drawer -->
+          <aside id="tiles-drawer" class="tiles-drawer glass" aria-hidden="true">
+            <div class="drawer-header">
+              <div>
+                <div class="drawer-title">Map &amp; Environment Settings</div>
+                <div class="drawer-sub">Default demo uses local Cal Poly satellite &amp; terrain (no key needed)</div>
+              </div>
+              <button type="button" id="tiles-drawer-close" class="icon-btn" aria-label="Close Map Settings panel">
+                &times;
+              </button>
+            </div>
+
+            <div class="drawer-section">
+              <div class="field-label">Environment Layer</div>
+              <div class="segmented env-segmented" role="group" aria-label="Environment Layer">
+                <button type="button" class="seg-btn active" data-env="campus">Local Cal Poly Map</button>
+                <button type="button" class="seg-btn" data-env="google">Google 3D Tiles</button>
+                <button type="button" class="seg-btn" data-env="hybrid">Hybrid</button>
+              </div>
+            </div>
+
+            <div class="drawer-section">
+              <label class="field-label" for="gmaps-api-key">Optional · Google Maps API Key (Map Tiles API)</label>
+              <div class="key-input-row">
+                <input
+                  id="gmaps-api-key"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Optional AIza... key for live Google 3D mesh"
+                />
+                <button type="button" id="btn-toggle-key-vis" class="icon-btn subtle" title="Show or hide key" aria-label="Toggle API key visibility">
+                  Show
+                </button>
+              </div>
+              <div class="drawer-actions">
+                <button type="button" id="btn-load-tiles" class="btn-primary">Load Google 3D Tiles</button>
+                <button type="button" id="btn-clear-tiles" class="btn-secondary">Clear</button>
+              </div>
+              <div class="tiles-status" id="tiles-status">
+                <span class="status-dot idle" id="tiles-status-dot"></span>
+                <span id="tiles-status-text">Using local Cal Poly 3D terrain &amp; satellite imagery</span>
+              </div>
+            </div>
+
+            <div class="drawer-section">
+              <div class="section-header-inline">
+                <span class="field-label">Rooftop Alignment Fine-Tuning</span>
+                <button type="button" id="btn-reset-anchor" class="link-btn">Reset Anchor</button>
+              </div>
+
+              <div class="slider-grid">
+                <label class="slider-row">
+                  <span class="slider-meta">
+                    <span>Latitude</span>
+                    <span class="mono" id="val-lat">35.30095°</span>
+                  </span>
+                  <input id="slider-lat" type="range" min="35.29800" max="35.30400" step="0.00001" value="35.30095" />
+                </label>
+
+                <label class="slider-row">
+                  <span class="slider-meta">
+                    <span>Longitude</span>
+                    <span class="mono" id="val-lng">-120.65945°</span>
+                  </span>
+                  <input id="slider-lng" type="range" min="-120.66300" max="-120.65600" step="0.00001" value="-120.65945" />
+                </label>
+
+                <label class="slider-row">
+                  <span class="slider-meta">
+                    <span>Elevation Offset</span>
+                    <span class="mono" id="val-elev">24.0 ft</span>
+                  </span>
+                  <input id="slider-elev" type="range" min="-60" max="120" step="0.5" value="24" />
+                </label>
+
+                <label class="slider-row">
+                  <span class="slider-meta">
+                    <span>Heading</span>
+                    <span class="mono" id="val-heading">18.0°</span>
+                  </span>
+                  <input id="slider-heading" type="range" min="-180" max="180" step="0.5" value="18" />
+                </label>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </header>
+
+      <!-- Bottom Bar -->
+      <footer class="hud-bottom">
+        <!-- Bottom-Left: Touch Joystick (mobile) + Controls Hint -->
+        <div class="hud-bottom-left">
+          <div id="touch-stick" class="touch-stick" aria-hidden="true">
+            <div class="touch-stick-ring"></div>
+            <div id="touch-knob" class="touch-stick-knob"></div>
+          </div>
+
+          <div id="controls-hint" class="controls-hint glass">
+            Click viewport to look · WASD / Arrows to walk · Shift to sprint · Click minimap to teleport
+          </div>
+        </div>
+
+        <!-- Bottom-Center: Google 3D Tiles Attribution (shown when tiles active) -->
+        <div id="google-attribution" class="google-attribution glass hidden" role="contentinfo">
+          <span class="google-badge">Google</span>
+          <span id="google-attribution-text">Map data &copy; Google</span>
+        </div>
+
+        <!-- Bottom-Right: Interactive Minimap -->
+        <div class="minimap-card glass">
+          <div class="minimap-header">
+            <span class="minimap-title">Rooftop Map</span>
+            <span class="minimap-sub">Click to teleport</span>
+          </div>
+          <canvas id="minimap-canvas" width="176" height="252" aria-label="Interactive Rooftop Minimap"></canvas>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
