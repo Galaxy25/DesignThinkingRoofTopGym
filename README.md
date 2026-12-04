@@ -2,7 +2,13 @@
 
 An interactive, full-3D architectural walkthrough of the proposed **~6,600 sq ft rooftop outdoor gym** at the **Cal Poly Recreation Center (Building 43)** in San Luis Obispo, CA.
 
+**Live 3D Demo:** [https://galaxy25.github.io/DesignThinkingRoofTopGym/](https://galaxy25.github.io/DesignThinkingRoofTopGym/)
+
 ![Cal Poly Rooftop Gym 3D Preview](docs/preview.gif)
+
+| Scan to Launch Live 3D Demo |
+| :---: |
+| <img src="docs/qr-code.png" alt="QR Code for Live 3D Demo" width="180" /> |
 
 Built with **Three.js**, **Vite**, and **3d-tiles-renderer**, this app upgrades the original rooftop walkthrough into a presentation-ready 3D experience with realistic PBR materials, dynamic San Luis Obispo sky & lighting, a live **Before / After** roof comparison, and optional **Google Photorealistic 3D Tiles** integration.
 
