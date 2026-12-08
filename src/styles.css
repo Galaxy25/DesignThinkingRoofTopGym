@@ -29,12 +29,17 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #0d1d17;
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #viewport-wrap {
@@ -96,7 +101,11 @@ body.pointer-locked #crosshair {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 16px 18px;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
 }
 
 .glass {
@@ -195,6 +204,7 @@ body.pointer-locked #crosshair {
   padding: 6px 12px;
   border-radius: var(--radius-pill);
   cursor: pointer;
+  touch-action: manipulation;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
   white-space: nowrap;
 }
@@ -235,6 +245,7 @@ body.pointer-locked #crosshair {
   padding: 5px 11px;
   border-radius: var(--radius-pill);
   cursor: pointer;
+  touch-action: manipulation;
   transition: all 0.16s ease;
 }
 
@@ -264,6 +275,7 @@ body.pointer-locked #crosshair {
   justify-content: center;
   color: var(--text-muted);
   cursor: pointer;
+  touch-action: manipulation;
   transition: all 0.18s ease;
 }
 
@@ -320,7 +332,10 @@ body.pointer-locked #crosshair {
 
 /* Collapsible Google 3D Tiles Drawer */
 .tiles-drawer {
-  pointer-events: auto;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
   width: 344px;
   max-width: calc(100vw - 36px);
   border-radius: var(--radius-md);
@@ -336,8 +351,10 @@ body.pointer-locked #crosshair {
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
-  max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 140px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tiles-drawer.open {
@@ -382,6 +399,7 @@ body.pointer-locked #crosshair {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .icon-btn:hover {
@@ -454,6 +472,7 @@ body.pointer-locked #crosshair {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
   transition: all 0.15s ease;
 }
 
@@ -633,6 +652,25 @@ body.pointer-locked #crosshair {
   color: var(--text-muted);
 }
 
+.minimap-toggle {
+  display: none;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  border-radius: var(--radius-pill);
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.minimap-card.collapsed #minimap-canvas {
+  display: none;
+}
+
 #minimap-canvas {
   display: block;
   width: 176px;
@@ -640,6 +678,7 @@ body.pointer-locked #crosshair {
   border-radius: 9px;
   background: rgba(7, 17, 13, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);
+  touch-action: none;
 }
 
 /* Mobile Touch Virtual Thumbstick */
@@ -647,9 +686,12 @@ body.pointer-locked #crosshair {
   display: none;
   pointer-events: auto;
   position: relative;
-  width: 104px;
-  height: 104px;
+  width: 112px;
+  height: 112px;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .touch-stick-ring {
@@ -659,6 +701,46 @@ body.pointer-locked #crosshair {
   background: rgba(13, 30, 23, 0.56);
   border: 1.5px solid rgba(243, 188, 116, 0.45);
   backdrop-filter: blur(8px);
+  pointer-events: none;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.touch-stick.active .touch-stick-ring {
+  border-color: rgba(243, 188, 116, 0.85);
+  background: rgba(21, 71, 52, 0.72);
+}
+
+.stick-dir {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(243, 188, 116, 0.45);
+  pointer-events: none;
+}
+
+.stick-up {
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.stick-down {
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.stick-left {
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.stick-right {
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .touch-stick-knob {
@@ -671,7 +753,12 @@ body.pointer-locked #crosshair {
   border-radius: 50%;
   background: linear-gradient(135deg, var(--cp-gold-light), var(--cp-gold));
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-  transition: transform 0.04s linear;
+  pointer-events: none;
+  transition: transform 0.12s ease-out;
+}
+
+.touch-stick.active .touch-stick-knob {
+  transition: none;
 }
 
 @media (pointer: coarse) {
@@ -680,37 +767,247 @@ body.pointer-locked #crosshair {
   }
 }
 
+body.touch-active.mode-first .touch-stick {
+  display: block;
+}
+
 /* Responsive adjustments */
 @media (max-width: 960px) {
+  .seg-btn {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  .pill-btn {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  #minimap-canvas {
+    width: 120px;
+    height: 170px;
+  }
+}
+
+@media (max-width: 720px) {
   #hud {
-    padding: 10px 12px;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
   }
 
   .hud-top {
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .hud-cluster {
+    gap: 5px;
+    width: 100%;
   }
 
   .hud-top-right {
     align-items: flex-start;
   }
 
+  .control-row {
+    gap: 6px;
+    max-width: 100%;
+  }
+
   .control-row.right-align {
     justify-content: flex-start;
   }
 
-  .seg-btn {
-    padding: 5px 9px;
-    font-size: 11px;
+  .brand-badge {
+    padding: 5px 10px;
+    gap: 7px;
   }
 
-  #minimap-canvas {
-    width: 132px;
-    height: 190px;
+  .brand-sub {
+    display: none;
+  }
+
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .seg-btn {
+    padding: 6px 9px;
+    font-size: 11px;
+    min-height: 28px;
+  }
+
+  .pill-btn {
+    padding: 5px 10px;
+    font-size: 11px;
+    min-height: 28px;
+  }
+
+  .tiles-drawer {
+    position: fixed;
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: 360px;
+    transform-origin: top left;
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(10px, env(safe-area-inset-bottom)) - 56px);
+    z-index: 50;
+  }
+
+  .hud-bottom {
+    gap: 8px;
+    align-items: flex-end;
+  }
+
+  .hud-bottom-left {
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .touch-stick {
+    width: 108px;
+    height: 108px;
   }
 
   .controls-hint {
     font-size: 10.5px;
-    max-width: 260px;
+    padding: 5px 10px;
+    max-width: 100%;
+    line-height: 1.3;
+  }
+
+  .minimap-card {
+    padding: 6px 7px 7px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .minimap-header {
+    gap: 6px;
+    align-items: center;
+  }
+
+  .minimap-title {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .minimap-sub {
+    display: none;
+  }
+
+  .minimap-toggle {
+    display: inline-flex;
+  }
+
+  #minimap-canvas {
+    width: 100%;
+    min-width: 112px;
+    height: 152px;
+  }
+}
+
+@media (max-height: 520px) {
+  #hud {
+    padding:
+      max(6px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+
+  .brand-badge,
+  .controls-hint {
+    display: none;
+  }
+
+  .hud-cluster {
+    gap: 4px;
+  }
+
+  .seg-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+    min-height: 26px;
+  }
+
+  .pill-btn {
+    padding: 4px 8px;
+    font-size: 10.5px;
+    min-height: 26px;
+  }
+
+  .touch-stick {
+    width: 96px;
+    height: 96px;
+  }
+
+  .minimap-card {
+    padding: 6px 7px 7px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .minimap-header {
+    gap: 5px;
+    align-items: center;
+  }
+
+  .minimap-title {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .minimap-sub {
+    display: none;
+  }
+
+  .minimap-toggle {
+    display: inline-flex;
+  }
+
+  #minimap-canvas {
+    width: 100%;
+    min-width: 102px;
+    height: 126px;
+  }
+
+  .tiles-drawer {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    left: auto;
+    max-height: calc(100dvh - 16px);
+    z-index: 50;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 560px) {
+  .hud-top {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .hud-cluster {
+    width: auto;
+  }
+
+  .hud-top-right {
+    align-items: flex-end;
+  }
+
+  .control-row.right-align {
+    justify-content: flex-end;
   }
 }

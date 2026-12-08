@@ -34,11 +34,17 @@ export function createMinimap(canvas, options = {}) {
   let lastProposed = true;
   let lastPlayerState = null;
   let dirty = true;
+  let initialized = false;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    cssWidth = Math.max(120, Math.round(rect.width || 176));
-    cssHeight = Math.max(160, Math.round(rect.height || 252));
+    const hasLayout = rect.width > 0 && rect.height > 0;
+    if (!hasLayout && initialized) {
+      return;
+    }
+    initialized = true;
+    cssWidth = hasLayout ? Math.max(64, Math.round(rect.width)) : 176;
+    cssHeight = hasLayout ? Math.max(88, Math.round(rect.height)) : 252;
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const targetW = Math.round(cssWidth * dpr);
@@ -399,6 +405,7 @@ export function createMinimap(canvas, options = {}) {
   }
 
   function handlePointerMove(e) {
+    if (e.pointerType === 'touch') return;
     const rect = canvas.getBoundingClientRect();
     const cx = e.clientX - rect.left;
     const cy = e.clientY - rect.top;
