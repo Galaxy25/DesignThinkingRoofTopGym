@@ -66,6 +66,7 @@ export function createControls(camera, domElement, options = {}) {
   orbit.maxDistance = 720;
   orbit.minPolarAngle = 0.08;
   orbit.maxPolarAngle = Math.PI * 0.485; // Keep camera above horizon/ground
+  orbit.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   orbit.enabled = false;
 
   let mode = 'first';
@@ -87,21 +88,19 @@ export function createControls(camera, domElement, options = {}) {
   // Keyboard movement state
   const keys = new Set();
 
-  // Mouse drag-look fallback (in first-person mode when not pointer-locked)
-  let isMouseDragging = false;
+  // Unified mouse/touch look state (first-person mode when not pointer-locked)
+  let lookPointerId = null;
+  let lookPointerType = null;
   let pointerDownX = 0;
   let pointerDownY = 0;
   let dragMoved = false;
-  let lastMouseX = 0;
-  let lastMouseY = 0;
+  let lastLookX = 0;
+  let lastLookY = 0;
 
-  // Touch virtual joystick & look state
-  let stickTouchId = null;
+  // Touch virtual joystick state
+  let stickPointerId = null;
   let stickVecX = 0;
   let stickVecY = 0;
-  let lookTouchId = null;
-  let lastTouchLookX = 0;
-  let lastTouchLookY = 0;
 
   // Active smooth camera transition
   let transition = null;
@@ -185,6 +184,8 @@ export function createControls(camera, domElement, options = {}) {
     if (!['first', 'orbit', 'overview'].includes(nextMode)) return;
     const prevMode = mode;
     mode = nextMode;
+    resetStick();
+    resetLookPointer();
 
     if (nextMode === 'first') {
       orbit.enabled = false;
@@ -199,7 +200,6 @@ export function createControls(camera, domElement, options = {}) {
       }
     } else {
       releasePointerLock();
-      isMouseDragging = false;
       orbit.enabled = true;
 
       if (nextMode === 'overview') {
@@ -260,6 +260,8 @@ export function createControls(camera, domElement, options = {}) {
   function goToViewpoint(key) {
     const vp = VIEWPOINTS[key];
     if (!vp) return;
+    resetStick();
+    resetLookPointer();
 
     if (vp.mode === 'first') {
       releasePointerLock();
@@ -284,6 +286,8 @@ export function createControls(camera, domElement, options = {}) {
   }
 
   function teleportTo(x, z) {
+    resetStick();
+    resetLookPointer();
     const safe = findNearestWalkable(x, z, proposedActive);
     fpPos.set(safe.x, EYE_HEIGHT, safe.z);
 
@@ -338,41 +342,92 @@ export function createControls(camera, domElement, options = {}) {
 
   function onBlur() {
     keys.clear();
-    isMouseDragging = false;
+    resetStick();
+    resetLookPointer();
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) {
+      keys.clear();
+      resetStick();
+      resetLookPointer();
+    }
   }
 
   function onPointerLockChangeEvent() {
     isPointerLocked = document.pointerLockElement === domElement;
+    if (isPointerLocked) {
+      resetLookPointer();
+    }
     onPointerLockChange(isPointerLocked);
   }
 
-  function onMouseDown(e) {
-    if (mode !== 'first' || e.button !== 0) return;
-    if (isPointerLocked) return;
-    isMouseDragging = true;
+  function resetLookPointer() {
+    if (lookPointerId !== null && domElement.hasPointerCapture?.(lookPointerId)) {
+      try {
+        domElement.releasePointerCapture(lookPointerId);
+      } catch {
+        // Ignore release errors
+      }
+    }
+    lookPointerId = null;
+    lookPointerType = null;
+    dragMoved = false;
+  }
+
+  function onPointerLockedMouseMove(e) {
+    if (mode !== 'first' || !isPointerLocked) return;
+    cancelTransition();
+    fpYaw -= e.movementX * LOOK_SENSITIVITY;
+    fpPitch = THREE.MathUtils.clamp(
+      fpPitch - e.movementY * LOOK_SENSITIVITY,
+      -PITCH_LIMIT,
+      PITCH_LIMIT
+    );
+  }
+
+  function onCanvasPointerDown(e) {
+    if (mode !== 'first' || isPointerLocked) return;
+    if (e.pointerId === stickPointerId || lookPointerId !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    lookPointerId = e.pointerId;
+    lookPointerType = e.pointerType || 'mouse';
     dragMoved = false;
     pointerDownX = e.clientX;
     pointerDownY = e.clientY;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+
+    try {
+      domElement.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore pointer capture errors
+    }
   }
 
-  function onMouseMove(e) {
-    if (mode !== 'first') return;
-    if (isPointerLocked) {
-      cancelTransition();
-      fpYaw -= e.movementX * LOOK_SENSITIVITY;
-      fpPitch = THREE.MathUtils.clamp(
-        fpPitch - e.movementY * LOOK_SENSITIVITY,
-        -PITCH_LIMIT,
-        PITCH_LIMIT
-      );
-    } else if (isMouseDragging) {
-      const dx = e.clientX - lastMouseX;
-      const dy = e.clientY - lastMouseY;
-      lastMouseX = e.clientX;
-      lastMouseY = e.clientY;
-      if (Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 5) {
+  function onWindowPointerMove(e) {
+    if (e.pointerId === stickPointerId) {
+      if (mode !== 'first') {
+        resetStick();
+        return;
+      }
+      updateStickFromPoint(e.clientX, e.clientY);
+      e.preventDefault();
+      return;
+    }
+
+    if (e.pointerId === lookPointerId) {
+      if (mode !== 'first' || isPointerLocked) return;
+      const dx = e.clientX - lastLookX;
+      const dy = e.clientY - lastLookY;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+
+      if (lookPointerType === 'mouse') {
+        if (!dragMoved && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) <= 5) {
+          return;
+        }
         dragMoved = true;
         cancelTransition();
         fpYaw -= dx * DRAG_SENSITIVITY;
@@ -381,42 +436,9 @@ export function createControls(camera, domElement, options = {}) {
           -PITCH_LIMIT,
           PITCH_LIMIT
         );
-      }
-    }
-  }
-
-  function onMouseUp(e) {
-    if (mode !== 'first' || e.button !== 0) return;
-    const wasDragging = isMouseDragging;
-    isMouseDragging = false;
-    // Simple click without dragging engages Pointer Lock
-    if (wasDragging && !dragMoved && !isPointerLocked) {
-      requestPointerLockSafe();
-    }
-  }
-
-  // Touch look on canvas (when in first-person mode)
-  function onCanvasTouchStart(e) {
-    if (mode !== 'first') return;
-    for (const touch of e.changedTouches) {
-      if (touch.identifier === stickTouchId) continue;
-      if (lookTouchId === null) {
-        lookTouchId = touch.identifier;
-        lastTouchLookX = touch.clientX;
-        lastTouchLookY = touch.clientY;
-      }
-    }
-  }
-
-  function onCanvasTouchMove(e) {
-    if (mode !== 'first' || lookTouchId === null) return;
-    for (const touch of e.changedTouches) {
-      if (touch.identifier === lookTouchId) {
+      } else {
+        dragMoved = true;
         cancelTransition();
-        const dx = touch.clientX - lastTouchLookX;
-        const dy = touch.clientY - lastTouchLookY;
-        lastTouchLookX = touch.clientX;
-        lastTouchLookY = touch.clientY;
         fpYaw -= dx * TOUCH_LOOK_SENSITIVITY;
         fpPitch = THREE.MathUtils.clamp(
           fpPitch - dy * TOUCH_LOOK_SENSITIVITY,
@@ -424,28 +446,46 @@ export function createControls(camera, domElement, options = {}) {
           PITCH_LIMIT
         );
         e.preventDefault();
-        break;
       }
     }
   }
 
-  function onCanvasTouchEnd(e) {
-    for (const touch of e.changedTouches) {
-      if (touch.identifier === lookTouchId) {
-        lookTouchId = null;
+  function onWindowPointerUp(e) {
+    if (e.pointerId === stickPointerId) {
+      resetStick();
+    }
+    if (e.pointerId === lookPointerId) {
+      const wasMouseClick =
+        lookPointerType === 'mouse' && !dragMoved && !isPointerLocked && mode === 'first';
+      resetLookPointer();
+      // Simple mouse click without dragging engages Pointer Lock (never on touch)
+      if (wasMouseClick) {
+        requestPointerLockSafe();
       }
+    }
+  }
+
+  function onCanvasLostPointerCapture(e) {
+    if (e.pointerId === lookPointerId) {
+      resetLookPointer();
+    }
+  }
+
+  function onCanvasTouchMove(e) {
+    if (mode === 'first') {
+      e.preventDefault();
     }
   }
 
   // Virtual thumbstick for mobile touch
-  function updateStickFromTouch(touch) {
+  function updateStickFromPoint(clientX, clientY) {
     if (!touchStickEl) return;
     const rect = touchStickEl.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.38;
-    let dx = touch.clientX - cx;
-    let dy = touch.clientY - cy;
+    const maxR = Math.max(24, rect.width * 0.36);
+    let dx = clientX - cx;
+    let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
@@ -459,42 +499,50 @@ export function createControls(camera, domElement, options = {}) {
   }
 
   function resetStick() {
-    stickTouchId = null;
+    if (touchStickEl && stickPointerId !== null && touchStickEl.hasPointerCapture?.(stickPointerId)) {
+      try {
+        touchStickEl.releasePointerCapture(stickPointerId);
+      } catch {
+        // Ignore release errors
+      }
+    }
+    stickPointerId = null;
     stickVecX = 0;
     stickVecY = 0;
+    if (touchStickEl) {
+      touchStickEl.classList.remove('active');
+    }
     if (touchKnobEl) {
       touchKnobEl.style.transform = 'translate(0px, 0px)';
     }
   }
 
-  function onStickTouchStart(e) {
+  function onStickPointerDown(e) {
     if (mode !== 'first') return;
-    const touch = e.changedTouches[0];
-    if (!touch) return;
-    stickTouchId = touch.identifier;
-    updateStickFromTouch(touch);
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (stickPointerId !== null && stickPointerId !== e.pointerId) return;
+
+    stickPointerId = e.pointerId;
+    try {
+      touchStickEl?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore pointer capture errors
+    }
+    touchStickEl?.classList.add('active');
+    cancelTransition();
+    updateStickFromPoint(e.clientX, e.clientY);
     e.preventDefault();
-    e.stopPropagation();
   }
 
-  function onStickTouchMove(e) {
-    if (stickTouchId === null) return;
-    for (const touch of e.changedTouches) {
-      if (touch.identifier === stickTouchId) {
-        updateStickFromTouch(touch);
-        e.preventDefault();
-        e.stopPropagation();
-        break;
-      }
+  function onStickLostPointerCapture(e) {
+    if (e.pointerId === stickPointerId) {
+      resetStick();
     }
   }
 
-  function onStickTouchEnd(e) {
-    for (const touch of e.changedTouches) {
-      if (touch.identifier === stickTouchId) {
-        resetStick();
-        break;
-      }
+  function onStickTouchPrevent(e) {
+    if (mode === 'first') {
+      e.preventDefault();
     }
   }
 
@@ -508,20 +556,21 @@ export function createControls(camera, domElement, options = {}) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   document.addEventListener('pointerlockchange', onPointerLockChangeEvent);
-  domElement.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
-  domElement.addEventListener('touchstart', onCanvasTouchStart, { passive: true });
+  window.addEventListener('mousemove', onPointerLockedMouseMove);
+  domElement.addEventListener('pointerdown', onCanvasPointerDown);
+  domElement.addEventListener('lostpointercapture', onCanvasLostPointerCapture);
   domElement.addEventListener('touchmove', onCanvasTouchMove, { passive: false });
-  domElement.addEventListener('touchend', onCanvasTouchEnd, { passive: true });
-  domElement.addEventListener('touchcancel', onCanvasTouchEnd, { passive: true });
+  window.addEventListener('pointermove', onWindowPointerMove, { passive: false });
+  window.addEventListener('pointerup', onWindowPointerUp);
+  window.addEventListener('pointercancel', onWindowPointerUp);
 
   if (touchStickEl) {
-    touchStickEl.addEventListener('touchstart', onStickTouchStart, { passive: false });
-    touchStickEl.addEventListener('touchmove', onStickTouchMove, { passive: false });
-    touchStickEl.addEventListener('touchend', onStickTouchEnd, { passive: true });
-    touchStickEl.addEventListener('touchcancel', onStickTouchEnd, { passive: true });
+    touchStickEl.addEventListener('pointerdown', onStickPointerDown);
+    touchStickEl.addEventListener('lostpointercapture', onStickLostPointerCapture);
+    touchStickEl.addEventListener('touchstart', onStickTouchPrevent, { passive: false });
+    touchStickEl.addEventListener('touchmove', onStickTouchPrevent, { passive: false });
   }
 
   function update(dt) {
@@ -567,9 +616,11 @@ export function createControls(camera, domElement, options = {}) {
       if (keys.has('KeyD') || keys.has('ArrowRight')) moveRight += 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) moveRight -= 1;
 
-      if (Math.abs(stickVecX) > 0.08 || Math.abs(stickVecY) > 0.08) {
-        moveRight += stickVecX;
-        moveForward -= stickVecY;
+      const stickMag = Math.hypot(stickVecX, stickVecY);
+      if (stickMag > 0.1) {
+        const scaled = (stickMag - 0.1) / 0.9;
+        moveRight += (stickVecX / stickMag) * scaled;
+        moveForward -= (stickVecY / stickMag) * scaled;
       }
 
       const mag = Math.hypot(moveForward, moveRight);
@@ -641,25 +692,28 @@ export function createControls(camera, domElement, options = {}) {
   }
 
   function dispose() {
+    resetStick();
+    resetLookPointer();
     releasePointerLock();
     orbit.removeEventListener('start', onOrbitStart);
     orbit.dispose();
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     document.removeEventListener('pointerlockchange', onPointerLockChangeEvent);
-    domElement.removeEventListener('mousedown', onMouseDown);
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-    domElement.removeEventListener('touchstart', onCanvasTouchStart);
+    window.removeEventListener('mousemove', onPointerLockedMouseMove);
+    domElement.removeEventListener('pointerdown', onCanvasPointerDown);
+    domElement.removeEventListener('lostpointercapture', onCanvasLostPointerCapture);
     domElement.removeEventListener('touchmove', onCanvasTouchMove);
-    domElement.removeEventListener('touchend', onCanvasTouchEnd);
-    domElement.removeEventListener('touchcancel', onCanvasTouchEnd);
+    window.removeEventListener('pointermove', onWindowPointerMove);
+    window.removeEventListener('pointerup', onWindowPointerUp);
+    window.removeEventListener('pointercancel', onWindowPointerUp);
     if (touchStickEl) {
-      touchStickEl.removeEventListener('touchstart', onStickTouchStart);
-      touchStickEl.removeEventListener('touchmove', onStickTouchMove);
-      touchStickEl.removeEventListener('touchend', onStickTouchEnd);
-      touchStickEl.removeEventListener('touchcancel', onStickTouchEnd);
+      touchStickEl.removeEventListener('pointerdown', onStickPointerDown);
+      touchStickEl.removeEventListener('lostpointercapture', onStickLostPointerCapture);
+      touchStickEl.removeEventListener('touchstart', onStickTouchPrevent);
+      touchStickEl.removeEventListener('touchmove', onStickTouchPrevent);
     }
   }
 

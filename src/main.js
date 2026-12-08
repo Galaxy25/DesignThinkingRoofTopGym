@@ -144,6 +144,8 @@ function initApp() {
   const controlsHintEl = document.getElementById('controls-hint');
   const touchStickEl = document.getElementById('touch-stick');
   const touchKnobEl = document.getElementById('touch-knob');
+  const minimapCardEl = document.querySelector('.minimap-card');
+  const minimapToggleBtn = document.getElementById('minimap-toggle');
 
   const drawerToggleBtn = document.getElementById('tiles-drawer-toggle');
   const drawerCloseBtn = document.getElementById('tiles-drawer-close');
@@ -169,9 +171,23 @@ function initApp() {
   const valElev = document.getElementById('val-elev');
   const valHeading = document.getElementById('val-heading');
 
+  const coarsePointerMq = window.matchMedia('(pointer: coarse)');
+  let isTouchUI = coarsePointerMq.matches;
+  if (isTouchUI) {
+    document.body.classList.add('touch-active');
+  }
+
   // Hint text helper
   function updateControlsHint(mode, isPointerLocked) {
     if (!controlsHintEl) return;
+    if (isTouchUI) {
+      if (mode === 'first') {
+        controlsHintEl.textContent = 'Stick to walk · Drag screen to look · Tap map to teleport';
+      } else {
+        controlsHintEl.textContent = 'Drag to orbit · Pinch to zoom · Two-finger pan';
+      }
+      return;
+    }
     if (mode === 'first') {
       controlsHintEl.textContent = isPointerLocked
         ? 'Mouse to look · WASD / Arrows to walk · Shift to sprint · Esc to release cursor'
@@ -182,6 +198,15 @@ function initApp() {
     } else {
       controlsHintEl.textContent =
         'Drag to orbit · Right-drag to pan · Scroll to zoom · Click minimap to jump to First Person';
+    }
+  }
+
+  function enableTouchUI() {
+    document.body.classList.add('touch-active');
+    if (!isTouchUI) {
+      isTouchUI = true;
+      updateControlsHint(controls.getMode(), document.pointerLockElement === canvas);
+      markActive();
     }
   }
 
@@ -420,6 +445,35 @@ function initApp() {
 
   drawerToggleBtn.addEventListener('click', () => setDrawerOpen(!drawerOpen));
   drawerCloseBtn.addEventListener('click', () => setDrawerOpen(false));
+  canvas.addEventListener('pointerdown', () => {
+    if (drawerOpen) setDrawerOpen(false);
+  });
+
+  if (minimapToggleBtn && minimapCardEl) {
+    minimapToggleBtn.addEventListener('click', () => {
+      const collapsed = minimapCardEl.classList.toggle('collapsed');
+      minimapToggleBtn.textContent = collapsed ? 'Map' : 'Hide';
+      minimapToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+      if (!collapsed) {
+        minimap.resize();
+        minimap.markDirty();
+      }
+      markActive();
+    });
+  }
+
+  coarsePointerMq.addEventListener?.('change', (e) => {
+    isTouchUI = e.matches || document.body.classList.contains('touch-active');
+    updateControlsHint(controls.getMode(), document.pointerLockElement === canvas);
+  });
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'touch') enableTouchUI();
+    },
+    { passive: true }
+  );
+  window.addEventListener('touchstart', enableTouchUI, { passive: true });
 
   toggleKeyVisBtn.addEventListener('click', () => {
     const isHidden = apiKeyInput.type === 'password';
@@ -480,6 +534,8 @@ function initApp() {
     markActive();
   }
   window.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', () => requestAnimationFrame(handleResize));
+  window.visualViewport?.addEventListener('resize', handleResize);
 
   // Initialize UI & default state (zero prompts on startup; local Cal Poly map by default)
   syncAnchorSliders();

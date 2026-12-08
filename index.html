@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Cal Poly Rec Center · Rooftop Outdoor Gym 3D Walkthrough</title>
     <link
       rel="icon"
@@ -187,9 +187,14 @@
       <footer class="hud-bottom">
         <!-- Bottom-Left: Touch Joystick (mobile) + Controls Hint -->
         <div class="hud-bottom-left">
-          <div id="touch-stick" class="touch-stick" aria-hidden="true">
-            <div class="touch-stick-ring"></div>
-            <div id="touch-knob" class="touch-stick-knob"></div>
+          <div id="touch-stick" class="touch-stick" role="application" aria-label="Walk movement joystick">
+            <div class="touch-stick-ring" aria-hidden="true">
+              <span class="stick-dir stick-up"></span>
+              <span class="stick-dir stick-down"></span>
+              <span class="stick-dir stick-left"></span>
+              <span class="stick-dir stick-right"></span>
+            </div>
+            <div id="touch-knob" class="touch-stick-knob" aria-hidden="true"></div>
           </div>
 
           <div id="controls-hint" class="controls-hint glass">
@@ -208,6 +213,7 @@
           <div class="minimap-header">
             <span class="minimap-title">Rooftop Map</span>
             <span class="minimap-sub">Click to teleport</span>
+            <button type="button" id="minimap-toggle" class="minimap-toggle" aria-expanded="true" aria-label="Toggle minimap">Hide</button>
           </div>
           <canvas id="minimap-canvas" width="176" height="252" aria-label="Interactive Rooftop Minimap"></canvas>
         </div>
